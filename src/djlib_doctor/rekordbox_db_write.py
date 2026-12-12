@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import rekordbox_pyrekordbox
+from .rekordbox_content_path import content_file_type, content_location_values
 from .rekordbox_db_sql import operation_sql, prepare_sqlalchemy_operation, sql_text
 from .sqlite_utils import quote_identifier, require_integrity
 
@@ -23,26 +24,43 @@ def apply_rekordbox_operations(db_path: Path, operations: tuple[dict[str, Any], 
     _write_rekordbox_db(db_path, sqlite_apply, sqlalchemy_apply, "staged Rekordbox DB operations")
 
 
-def update_track_location_and_cues(db_path: Path, track_id: str, target: Path, shift_ms: int, label: str) -> None:
-    folder = "" if str(target.parent) == "." else str(target.parent)
+def update_track_location_and_cues(
+    db_path: Path, track_id: str, target: Path, shift_ms: int, label: str, file_size: int | None = None
+) -> None:
+    def content_values(columns: set[str]) -> dict[str, Any]:
+        values: dict[str, Any] = dict(content_location_values(str(target)))
+        file_type = content_file_type(str(target))
+        if "FileType" in columns and file_type is not None:
+            values["FileType"] = file_type
+        if "FileSize" in columns and file_size is not None:
+            values["FileSize"] = file_size
+        return values
 
     def sqlite_apply(conn: sqlite3.Connection) -> None:
+        values = content_values(_content_columns(conn.execute))
+        assignments = ", ".join(f"{quote_identifier(column)} = ?" for column in values)
         result = conn.execute(
-            f"UPDATE {quote_identifier('djmdContent')} SET FolderPath = ?, FileNameL = ? WHERE ID = ?",
-            (folder, target.name, track_id),
+            f"UPDATE {quote_identifier('djmdContent')} SET {assignments} WHERE ID = ?",
+            (*values.values(), track_id),
         )
         _require_rows_changed(result, "Rekordbox track location update")
         if shift_ms:
             _shift_sqlite_cues(conn, track_id, shift_ms)
 
     def sqlalchemy_apply(conn: Any) -> None:
-        sql = f"UPDATE {quote_identifier('djmdContent')} SET FolderPath = :folder, FileNameL = :name WHERE ID = :id"
-        result = conn.execute(sql_text(sql), {"folder": folder, "name": target.name, "id": track_id})
+        values = content_values(_content_columns(lambda sql: conn.execute(sql_text(sql))))
+        assignments = ", ".join(f"{quote_identifier(column)} = :{column}" for column in values)
+        sql = f"UPDATE {quote_identifier('djmdContent')} SET {assignments} WHERE ID = :id"
+        result = conn.execute(sql_text(sql), {**values, "id": track_id})
         _require_rows_changed(result, "Rekordbox track location update")
         if shift_ms:
             _shift_sqlalchemy_cues(conn, track_id, shift_ms)
 
     _write_rekordbox_db(db_path, sqlite_apply, sqlalchemy_apply, label)
+
+
+def _content_columns(execute: Callable[[str], Any]) -> set[str]:
+    return {row[1] for row in execute(f"PRAGMA table_info({quote_identifier('djmdContent')})").fetchall()}
 
 
 def _write_rekordbox_db(db_path: Path, sqlite_apply: Callable, sqlalchemy_apply: Callable, label: str) -> None:

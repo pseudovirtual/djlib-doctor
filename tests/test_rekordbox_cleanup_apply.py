@@ -55,10 +55,10 @@ class RekordboxCleanupApplyTests(unittest.TestCase):
 
         self.assertEqual(exit_code, 0)
         self.assertIn("Rekordbox DB apply stage written:", stdout.getvalue())
-        self.assertEqual(staged_row, ("/Music/Clean", "Track One.aiff"))
-        self.assertEqual(live_row_before_install, ("/Music/Bad", "Track One.aiff"))
+        self.assertEqual(staged_row, ("/Music/Clean/Track One.aiff", "Track One.aiff"))
+        self.assertEqual(live_row_before_install, ("/Music/Bad/Track One.aiff", "Track One.aiff"))
         self.assertEqual(install_exit, 0)
-        self.assertEqual(live_row_after_install, ("/Music/Clean", "Track One.aiff"))
+        self.assertEqual(live_row_after_install, ("/Music/Clean/Track One.aiff", "Track One.aiff"))
 
 
 def _make_rekordbox_content_db(path: Path) -> None:
@@ -75,7 +75,7 @@ def _make_rekordbox_content_db(path: Path) -> None:
             """
         )
         conn.execute(
-            "INSERT INTO djmdContent(ID, FolderPath, FileNameL, Title) VALUES(1, '/Music/Bad', 'Track One.aiff', 'Track One')"
+            "INSERT INTO djmdContent(ID, FolderPath, FileNameL, Title) VALUES(1, '/Music/Bad/Track One.aiff', 'Track One.aiff', 'Track One')"
         )
         conn.commit()
     finally:

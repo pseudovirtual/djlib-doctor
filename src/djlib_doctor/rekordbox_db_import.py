@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from .io_utils import read_json, write_json
+from .rekordbox_content_path import content_file_type, content_full_path, content_location_values
 from .rekordbox_db_import_pyrekordbox import build_pyrekordbox_import_operations
 from .rekordbox_pyrekordbox import PyrekordboxUnavailable
 from .sqlite_utils import quote_identifier, table_columns
@@ -74,7 +75,7 @@ def _build_operations(
     next_cue_id = _next_id(conn, CUE_TABLE) if cue_columns else 1
     for track in tracks:
         values = _content_values(track, columns)
-        key = (values["FolderPath"], values["FileNameL"])
+        key = values["FolderPath"]
         if key in existing:
             content_id = existing[key]
             operations.append(
@@ -95,9 +96,9 @@ def _build_operations(
     return operations
 
 
-def _existing_paths(conn: sqlite3.Connection) -> dict[tuple[str, str], int]:
+def _existing_paths(conn: sqlite3.Connection) -> dict[str, int]:
     rows = conn.execute(f"SELECT ID, FolderPath, FileNameL FROM {quote_identifier(CONTENT_TABLE)}").fetchall()
-    return {(str(folder or ""), str(name or "")): int(content_id) for content_id, folder, name in rows}
+    return {content_full_path(folder, name): int(content_id) for content_id, folder, name in rows}
 
 
 def _next_content_id(conn: sqlite3.Connection) -> int:
@@ -110,9 +111,10 @@ def _next_id(conn: sqlite3.Connection, table: str) -> int:
 
 
 def _content_values(track: dict[str, Any], columns: tuple[str, ...]) -> dict[str, Any]:
-    folder, filename = _split_db_path(str(track.get("path") or ""))
-    values = {"FolderPath": folder, "FileNameL": filename, "Title": track.get("title") or Path(filename).stem}
+    values: dict[str, Any] = dict(content_location_values(str(track.get("path") or "")))
+    values["Title"] = track.get("title") or Path(values["FileNameL"]).stem
     optional = {
+        "FileType": content_file_type(values["FolderPath"]),
         "ArtistName": track.get("artist"),
         "AlbumName": track.get("album"),
         "GenreName": track.get("genre"),
@@ -128,12 +130,6 @@ def _content_values(track: dict[str, Any], columns: tuple[str, ...]) -> dict[str
 
 def _update_values(values: dict[str, Any]) -> dict[str, Any]:
     return {column: value for column, value in values.items() if column != "ID"}
-
-
-def _split_db_path(path: str) -> tuple[str, str]:
-    item = Path(path)
-    folder = "" if str(item.parent) == "." else str(item.parent)
-    return folder, item.name
 
 
 def _cue_operations(
