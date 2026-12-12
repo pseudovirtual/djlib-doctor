@@ -107,7 +107,7 @@ def _stage_operation(index: int, operation: dict[str, Any], staged_db: Path, sta
     staged = stage_dir / "staged-files" / f"OP-{index:04d}-{target.name}"
     staged.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, staged)
-    _update_staged_db(staged_db, str(operation["track_id"]), target)
+    _update_staged_db(staged_db, str(operation["track_id"]), target, staged.stat().st_size)
     return {
         "operation_id": f"OP-{index:04d}",
         "track_id": str(operation["track_id"]),
@@ -119,8 +119,8 @@ def _stage_operation(index: int, operation: dict[str, Any], staged_db: Path, sta
     }
 
 
-def _update_staged_db(db: Path, track_id: str, target: Path) -> None:
-    update_track_location_and_cues(db, track_id, target, 0, "staged Rekordbox move")
+def _update_staged_db(db: Path, track_id: str, target: Path, file_size: int) -> None:
+    update_track_location_and_cues(db, track_id, target, 0, "staged Rekordbox move", file_size)
 
 
 def _install_operation(operation: dict[str, Any], backup_dir: Path) -> list[dict[str, Any]]:

@@ -68,7 +68,7 @@ def _stage_conversion(
     source_delay_ms = encoder_delay_ms(source)
     measured_shift_ms = max(0, target_delay_ms - source_delay_ms)
     shift_ms = 0 if cue_shift == "none" else measured_shift_ms
-    _update_staged_db(staged_db, str(operation["track_id"]), target, shift_ms)
+    _update_staged_db(staged_db, str(operation["track_id"]), target, shift_ms, staged_audio.stat().st_size)
     anlz_entries = [
         _stage_anlz(index, Path(path), stage_dir / "staged-anlz", shift_ms) for path in operation.get("anlz_files", ())
     ]
@@ -107,8 +107,8 @@ def _stage_anlz(index: int, source: Path, staged_dir: Path, shift_ms: int) -> di
     }
 
 
-def _update_staged_db(db: Path, track_id: str, target: Path, shift_ms: int) -> None:
-    update_track_location_and_cues(db, track_id, target, shift_ms, "staged Rekordbox conversion")
+def _update_staged_db(db: Path, track_id: str, target: Path, shift_ms: int, file_size: int) -> None:
+    update_track_location_and_cues(db, track_id, target, shift_ms, "staged Rekordbox conversion", file_size)
 
 
 def _check_db_sidecars(live_db: Path) -> None:

@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Any
 
 from .io_utils import read_json, write_json
+from .rekordbox_content_path import content_location_values
 
 CLEANUP_APPLY_SCHEMA_VERSION = "1.0"
 ACTIONABLE_DECISIONS = {"manual_match", "find_clean_keeper", "approve"}
@@ -47,21 +48,12 @@ def _operation_for_row(row: dict[str, Any]) -> dict[str, Any] | None:
     candidate = str(row.get("candidate_path") or "")
     if not track_id or not candidate:
         raise ValueError("Reviewed cleanup path updates require track_id and candidate_path")
-    folder, filename = _split_rekordbox_path(candidate)
     return {
         "operation": "update",
         "table": "djmdContent",
-        "values": {"FolderPath": folder, "FileNameL": filename},
+        "values": content_location_values(candidate),
         "where": {"ID": track_id},
     }
-
-
-def _split_rekordbox_path(path: str) -> tuple[str, str]:
-    if "/" in path and "\\" not in path:
-        item = PurePosixPath(path)
-        return str(item.parent), item.name
-    item = Path(path)
-    return "" if str(item.parent) == "." else str(item.parent), item.name
 
 
 def _operations_manifest(apply_manifest: Path, operations: list[dict[str, Any]]) -> dict[str, Any]:

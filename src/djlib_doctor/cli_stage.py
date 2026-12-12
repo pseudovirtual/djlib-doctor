@@ -118,8 +118,11 @@ def _serato_process_lines() -> tuple[str, ...]:
 
 
 def _app_process_lines(pattern: str) -> tuple[str, ...]:
+    # Match process names only. `pgrep -f` also searches every command line, so
+    # a shell or editor that merely mentions "rekordbox" (including the shell
+    # running this very command) would look like the app and block installs.
     try:
-        result = subprocess.run(["pgrep", "-fl", pattern], check=False, capture_output=True, text=True)
+        result = subprocess.run(["pgrep", "-l", pattern], check=False, capture_output=True, text=True)
     except OSError:
         return ()
     return tuple(line for line in result.stdout.splitlines() if line.strip()) if result.returncode in (0, 1) else ()
